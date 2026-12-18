@@ -1,16 +1,16 @@
 {
-  "id": "coolcode-tool-template",
-  "title": "CoolCode Tool Starter",
-  "description": "A browser-only example that trims lines and removes exact duplicates.",
-  "category": "security",
-  "tags": ["text", "lines", "duplicates"],
-  "icon": "scan-search",
-  "url": "/coolcode-tool-template/",
-  "source": "https://github.com/jsdyer/coolcode-tool-template",
+  "id": "moneyplayground",
+  "title": "Money Playground",
+  "description": "Try a fictional first paycheque. Change one monthly bill and see whether you can cover a surprise expense.",
+  "category": "money",
+  "tags": ["budget simulator", "first job", "first paycheque", "cash flow", "financial literacy", "monthly bills", "subscriptions", "compound interest", "savings", "inflation", "purchasing power", "classroom"],
+  "icon": "wallet",
+  "url": "/moneyplayground/",
+  "source": "https://github.com/jsdyer/moneyplayground",
   "hosting": "project",
   "access": "browser",
   "data_info": {
     "mode": "local",
-    "detail": "The browser reads the text you paste and compares its lines."
+    "detail": "Fictional budgets and adjustable assumptions power both experiments in your browser."
   }
 }

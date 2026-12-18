@@ -1,40 +1,155 @@
 <!doctype html>
-<html lang="en-CA" data-theme="forest">
+<html lang="en-CA" data-theme="orchid">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="{{DESCRIPTION}}">
-  <title>{{TITLE}} · CoolCode</title>
+  <meta name="referrer" content="no-referrer">
+  <title>First paycheque simulator and monthly budget challenge · CoolCode</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
   {{VISIT_COUNTER}}
 </head>
 <body data-tool-id="{{TOOL_ID}}">
-  <a class="skip" href="#main">Skip to content</a>
-  <header><a href="https://coolcode.ca/">← CoolCode.ca</a><a href="{{SOURCE_URL}}">Source &amp; instructions ↗</a></header>
-  <main id="main">
-    <h1>{{TITLE}}</h1>
-    <p class="intro">{{DESCRIPTION}}</p>
-    {{COMMITMENTS}}
-    <section aria-labelledby="example-title">
-      <h2 id="example-title">Remove duplicate lines</h2>
-      <p>Edit the city names or paste your own list, one item per line. The first copy of each line keeps its place.</p>
-      <p id="status" role="status" aria-live="polite">3 unique lines. 1 duplicate removed.</p>
-      <div class="panels">
-        <div><label for="input">Original lines</label><textarea id="input" rows="5" maxlength="100000" spellcheck="false" placeholder="Paste one item per line">Halifax
-Langley
-Halifax
-Vancouver</textarea></div>
-        <div><label for="output">Cleaned lines</label><textarea id="output" rows="5" readonly spellcheck="false">Halifax
-Langley
-Vancouver</textarea></div>
+<a class="skip" href="#budget">Skip to the challenge</a>
+<header>
+  <a href="https://coolcode.ca/">← CoolCode.ca</a>
+  <nav aria-label="On this page"><a href="#year">Your year</a><a href="#growth">Savings lab</a><a href="#sources">Method</a></nav>
+</header>
+<main>
+  <div class="mast">
+    <div>
+      <h1>{{TITLE}}</h1>
+      <p class="intro">{{DESCRIPTION}}</p>
+      {{COMMITMENTS}}
+    </div>
+    <svg class="jump" viewBox="0 0 264 160" fill="none" stroke="#281742" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M4 116q28-121 92 3M98 119Q129-36 215 39" stroke="#7546be" stroke-dasharray="5 10"/>
+      <path fill="#9259da" d="M28 115v11q61 64 134 0v-11z"/>
+      <path fill="#60e4b3" d="M28 115q57-47 134 0-68 56-134 0Z"/>
+      <path fill="#281742" d="M44 115q51-32 99 0-49 38-99 0Z"/>
+      <path stroke="#281742" d="M27 84 15 73m57 4 6-20m-30 6-4-15m186 39 12 11m-30-4 1 15"/>
+      <g transform="rotate(23 185 57)">
+        <ellipse cx="190" cy="60" rx="34" ry="40" fill="#ff9c45"/>
+        <ellipse cx="179" cy="60" rx="34" ry="40" fill="#ffda57"/>
+        <ellipse cx="179" cy="60" rx="25" ry="30" fill="#ffe986" stroke-width="2"/>
+        <path fill="#281742" d="M179 41Q181 58 194 60 181 62 179 79 177 62 164 60 177 58 179 41"/>
+        <path stroke-width="2" d="M211 44h9m-7 16h10m-12 14h10"/>
+      </g>
+      <path fill="#ff89ac" d="M247 15q2 14 14 16-12 3-14 16-3-13-14-16 12-2 14-16Z"/>
+      <path fill="#ffda57" d="M124 111q3 15 19 17-16 3-19 17-2-15-19-17 17-2 19-17Z"/>
+    </svg>
+  </div>
+  <noscript><p>The bike repair example ends May $120 short even though the year ends $160 ahead. A $24 monthly cut adds $120 by May. Enable JavaScript to try your own numbers.</p></noscript>
+  <nav id="scenes" aria-label="Start a fictional scenario"><span class="label">Pick a challenge</span></nav>
+  <p id="warning" role="alert" hidden>Unknown challenge. Opening the first example instead.</p>
+  <div class="desk">
+    <section id="budget" aria-labelledby="task">
+      <h2 id="task">Can you avoid a shortfall?</h2>
+      <p id="story"></p>
+      <div class="ticket">
+        <div><span>Opening balance</span><strong id="start"></strong></div>
+        <div><span>Two paycheques</span><strong id="income"></strong></div>
+        <div><span>Other monthly costs</span><strong id="regular"></strong></div>
       </div>
-      <div class="actions"><button id="sample" type="button">Restore example</button><button id="clear" type="button">Clear</button><button id="copy" type="button" hidden>Copy result</button></div>
-      <noscript><p>This tool needs JavaScript to process your text. The source is available above.</p></noscript>
+      <div class="between">
+        <label for="cost"><span id="bill">Monthly bill</span> / mo</label>
+        <div class="amount"><span aria-hidden="true">$</span><input id="cost" type="number" step="0.01" min="0" autocomplete="off" inputmode="decimal" aria-describedby="invalid" required></div>
+      </div>
+      <input type="range" id="slider" min="0" max="300" step="1" aria-label="Adjust monthly bill in dollars">
+      <p class="ends"><span>$0</span><span id="upper"></span></p>
+      <a href="#year" id="quick"></a>
+      <p id="invalid" role="alert" hidden></p>
+      <div class="row"><button id="solve" aria-expanded="false" aria-controls="answer">Reveal the limit</button><button id="reset">Reset</button></div>
+      <div id="answer" hidden><p id="hint" role="status"></p><button id="apply"></button></div>
+      <details id="assumptions">
+        <summary>Edit pay, costs &amp; timing</summary>
+        <div class="fields">
+          <label>Starting cash ($)<input id="opening" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+          <label>Per cheque ($)<input id="pay" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+          <label>Other costs / mo ($)<input id="other" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+          <label>One-time bill ($)<input id="surprise" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+          <label>Bill due in<select id="month"></select></label>
+        </div>
+      </details>
     </section>
-    <!-- common-use-links -->
-    <aside aria-label="Privacy"><strong>Stays on your device.</strong> The browser processes your text in this tab. Reloading clears it.</aside>
-  </main>
-  <footer>Part of <a href="https://coolcode.ca/">the CoolCode collection</a>. {{ISSUE_LINK}}</footer>
+    <section id="year" aria-labelledby="year-title">
+      <div class="between"><h2 id="year-title">Your year</h2><span class="label">Jan – Dec · CAD</span></div>
+      <div id="results">
+        <dl class="summary" role="status">
+          <div><dt>First short month</dt><dd id="short"></dd><dd id="gap"></dd></div>
+          <div><dt>Regular month</dt><dd id="net"></dd><dd>before one-time bill</dd></div>
+          <div><dt>December close</dt><dd id="finish"></dd><dd id="delta"></dd></div>
+        </dl>
+        <div class="between key"><b>Month-end balance</b><span><i></i> Cash <i></i> Gap <i></i> Original</span></div>
+        <div class="plot">
+          <div id="bars" role="group" aria-label="Select a month to see the numbers"></div>
+          <span id="axis">$0</span>
+        </div>
+        <div class="receipt" aria-live="polite">
+          <h3 id="selected"></h3>
+          <p id="equation"></p>
+          <p id="relative"></p>
+        </div>
+        <p class="instruction">Select a bar to see the calculation. Stripes mark a shortfall.</p>
+      </div>
+      <p id="paused" hidden>Complete the budget fields to see the updated year.</p>
+    </section>
+  </div>
+  <div id="extras">
+    <details id="ledger"><summary>All 12 months in dollars</summary>
+      <div class="scroll" tabindex="0" role="region" aria-label="Scroll monthly balances">
+        <table>
+          <caption>Canadian dollars. Costs and bills are subtracted.</caption>
+          <thead><tr><th scope="col">Month</th><th scope="col">Open</th><th scope="col">Pay</th><th scope="col">Other costs</th><th scope="col">Monthly bill</th><th scope="col">One-time bill</th><th scope="col">Close</th><th scope="col">Original close</th></tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </details>
+    <button id="print">Print results</button>
+  </div>
+  <section id="growth" aria-labelledby="grow-title">
+    <div>
+      <span class="label">Bonus experiment</span>
+      <h2 id="grow-title">What could a monthly deposit buy later?</h2>
+      <p>Start from zero and deposit the same amount at each month’s end. This is a separate experiment. Copying a bill reduction here leaves the budget above unchanged.</p>
+      <div class="row"><button id="transfer" hidden></button><button id="lab-reset">Reset savings</button></div>
+      <div class="fields">
+        <label>Monthly deposit ($)<input id="deposit" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+        <label>Years<input id="years" type="number" min="1" step="1" autocomplete="off" inputmode="numeric" required></label>
+        <label>Annual interest (%)<input id="rate" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+        <label>Annual inflation (%)<input id="inflation" type="number" min="0" step="0.01" autocomplete="off" inputmode="decimal" required></label>
+      </div>
+      <p id="lab-error" role="alert" hidden></p>
+    </div>
+    <div class="report">
+      <div id="lab-result" role="status">
+        <h3 id="term"></h3>
+        <dl id="totals">
+          <div><dt>Deposited</dt><dd id="paid"></dd></div>
+          <div><dt>Interest</dt><dd id="interest"></dd></div>
+          <div><dt>Final balance</dt><dd id="nominal"></dd></div>
+          <div><dt>In today’s dollars</dt><dd id="purchasing"></dd></div>
+        </dl>
+        <p id="lesson"></p><p id="lab-summary"></p>
+      </div>
+    </div>
+  </section>
+  <section id="sources">
+    <h2>How the experiments work</h2>
+    <p>These fictional Canadian-dollar amounts are for learning. They are independent of current prices, tax rules and bank rates. This is an educational simulation.</p>
+    <h3>The monthly challenge</h3>
+    <p>Each month starts with the previous closing balance. Add two identical take-home cheques and subtract other monthly costs, your chosen bill and any one-time expense. A shortfall carries forward with no fees or interest. A balance of exactly $0 counts as covered. This models month ends only. It can miss a bill due before payday.</p>
+    <p>To find the limit, set the monthly bill to zero. For each month, divide its closing balance by the number of months elapsed. The smallest result, rounded down to cents, is the highest constant bill you can cover. The chart’s yellow marks preserve the starting example even after you edit the assumptions. The slider moves in whole dollars. Type in the amount box to use cents.</p>
+    <h3>The separate savings experiment</h3>
+    <p>Multiply the previous balance by 1 + the annual interest rate divided by 12, then add the deposit. To express the final balance in today’s dollars, divide by (1 + annual inflation) raised to the number of years. Use rates as decimals, such as 0.04 for 4%. The calculation rounds only the displayed result. It assumes fixed rates, no tax and no fees.</p>
+    <p>Try the Financial Consumer Agency of Canada’s guides to <a href="https://www.canada.ca/en/financial-consumer-agency/services/make-budget.html">making a budget</a> and <a href="https://www.canada.ca/en/financial-consumer-agency/services/banking/bank-accounts/savings-account.html">compound interest</a>. The <a href="https://www.bankofcanada.ca/rates/related/inflation-calculator/">Bank of Canada inflation calculator</a> uses historical prices. Here you set your own rate.</p>
+    <p><strong>Privacy.</strong> The figures stay in this tab. Only the original fictional scenarios have links. The CoolCode visit counter receives the tool ID. Selecting a different challenge resets both experiments.</p>
+    <p class="next">Keep exploring <a href="https://coolcode.ca/subscriptionaudit/">Subscription Audit</a> · <a href="https://coolcode.ca/inflation-basket/">Inflation Basket</a> · <a href="https://coolcode.ca/budgetmirror/">Budget Mirror</a></p>
+  </section>
+  <!-- common-use-links -->
+</main>
+<footer><span>By Jeffrey Dyer · <a href="{{SOURCE_URL}}">Source code</a></span>{{ISSUE_LINK}}</footer>
 </body>
 </html>

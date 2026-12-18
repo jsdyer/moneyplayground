@@ -1,93 +1,129 @@
-"""Exercise the built starter at a project subpath in Chromium."""
+"""Visit a project-path build in Chromium with no network dependencies."""
+import os
+import shutil
+import tempfile
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import shutil
-import tempfile
-import sys
-import threading
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
-from build import build
 
 
-class QuietHandler(SimpleHTTPRequestHandler):
+class Quiet(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
 
-def main():
-    screenshots = ROOT / "browser-checks"
-    screenshots.mkdir(exist_ok=True)
-    with tempfile.TemporaryDirectory() as temporary:
-        shutil.copytree(ROOT / "dist", Path(temporary) / "example-tool")
-        example = Path(temporary) / "preset-fixture"
-        example.mkdir()
-        shutil.copytree(ROOT / "web", example / "web")
-        shutil.copytree(ROOT / "examples/common-pages", example / "common-pages")
-        for name in ("tool.json", "README.md"):
-            shutil.copyfile(ROOT / name, example / name)
-        build(example)
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=temporary))
-        threading.Thread(target=server.serve_forever, daemon=True).start()
+def capture(page, path):
+    """Retry only the transient compositor failure seen on headless Chromium."""
+    for attempt in range(3):
         try:
-            with sync_playwright() as p:
-                browser = p.chromium.launch()
-                page = browser.new_page(viewport={"width": 1280, "height": 1000})
-                errors = []
-                page.on("pageerror", lambda error: errors.append(str(error)))
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").input_value() == "Halifax\nLangley\nHalifax\nVancouver"
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert "1 duplicate removed" in page.locator("#status").inner_text()
-                page.locator("#input").fill('<img src=x onerror="alert(1)">\n<img src=x onerror="alert(1)">')
-                assert page.locator("#output").input_value() == '<img src=x onerror="alert(1)">'
-                assert page.locator("img").count() == 0
-                page.locator("#clear").click()
-                assert page.locator("#output").input_value() == ""
-                assert "Paste one item per line" in page.locator("#status").inner_text()
-                page.locator("#sample").click()
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                page.screenshot(path=str(screenshots / "desktop.png"), full_page=True)
-                page.set_viewport_size({"width": 390, "height": 844})
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                assert page.locator("#input").bounding_box()["y"] < 844
-                assert page.locator("#output").input_value() == "Halifax\nLangley\nVancouver"
-                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-                page.screenshot(path=str(screenshots / "mobile.png"), full_page=True)
-                page.goto(f"http://127.0.0.1:{server.server_port}/preset-fixture/dist/remove-duplicate-cities/")
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.locator("#input").fill("Surrey\nSurrey\nOttawa")
-                assert page.locator("#output").input_value() == "Surrey\nOttawa"
-                page.get_by_role("button", name="Restore example").click()
-                assert page.locator("#output").input_value() == "Vancouver\nHalifax\nCharlottetown"
-                page.goto(f"http://127.0.0.1:{server.server_port}/example-tool/")
-                for mode in ("light", "dark"):
-                    page.emulate_media(color_scheme=mode)
-                    for theme in ("forest", "clay", "orchid", "lagoon", "cobalt"):
-                        ratios = page.evaluate("""theme => {
-                          document.documentElement.dataset.theme = theme;
-                          function luminance(rgb) {
-                            const values = rgb.match(/[0-9]+/g).slice(0,3).map(n => n/255)
-                              .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4);
-                            return .2126*values[0]+.7152*values[1]+.0722*values[2];
-                          }
-                          return [['body','body'],['#status','section'],['#input','#input'],['#sample','#sample']]
-                            .map(([fg,bg]) => {
-                              const a=luminance(getComputedStyle(document.querySelector(fg)).color);
-                              const b=luminance(getComputedStyle(document.querySelector(bg)).backgroundColor);
-                              return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
-                            });
-                        }""", theme)
-                        assert min(ratios) >= 4.5, (theme, mode, ratios)
-                assert not errors, errors
+            page.screenshot(path=str(path), full_page=attempt < 2, animations="disabled")
+            return
+        except Error as error:
+            if "Page.captureScreenshot" not in str(error) or "Unable to capture screenshot" not in str(error) or attempt == 2:
+                raise
+            page.wait_for_timeout(250 * (attempt + 1))
+
+
+def main():
+    checks = ROOT/'browser-checks'
+    checks.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory() as root:
+        shutil.copytree(ROOT/'dist', Path(root)/'moneyplayground')
+        handler = partial(Quiet, directory=root)
+        with ThreadingHTTPServer(('127.0.0.1', 0), handler) as http:
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
+                url = f'http://127.0.0.1:{http.server_port}/moneyplayground/'
+                for w in (1280, 768, 390, 320):
+                    p = browser.new_page(viewport={'width':w,'height':900})
+                    p.set_default_timeout(3500)
+                    p.route('**/assets/tool-metrics.js', lambda r:r.fulfill(body='',content_type='text/javascript'))
+                    errors = []
+                    p.on('pageerror',lambda e: errors.append(str(e)))
+                    requests = []
+                    p.on('request', lambda req:requests.append(req.url))
+                    p.goto(url+'?scene=bike')
+                    assert p.inner_text('#short') == 'May'
+                    assert p.inner_text('#gap') == '$120 short'
+                    assert p.inner_text('#finish') == '$160'
+                    assert p.locator('#rows tr').count() == 12
+                    assert p.locator('#slider').bounding_box()['y'] < 760
+                    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    assert p.evaluate("""() => {
+                      const labels = [...document.querySelectorAll('#axis, .month')];
+                      return labels.length === 13 && labels.every(node =>
+                        node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 1);
+                    }""")
+                    capture(p, checks/f'challenge-{w}.png')
+                    before = list(requests)
+                    p.click('#solve')
+                    p.click('#apply')
+                    assert p.input_value('#cost') == '76'
+                    assert p.inner_text('#short') == 'None'
+                    assert p.inner_text('#finish') == '$448'
+                    p.click('#month-5')
+                    assert p.inner_text('#equation').endswith('= $0')
+                    p.click('#month-12')
+                    assert p.inner_text('#relative').startswith('+$288')
+                    p.fill('#cost','76.01')
+                    assert p.inner_text('#gap') == '$0.05 short'
+                    p.fill('#cost','68.03')
+                    p.click('#transfer')
+                    assert p.input_value('#deposit') == '31.97'
+                    p.fill('#rate','0')
+                    p.fill('#inflation','0')
+                    assert p.inner_text('#nominal') == '$3,836.40'
+                    assert p.inner_text('#purchasing') == p.inner_text('#nominal')
+                    p.fill('#years','')
+                    assert p.locator('#lab-error').is_visible() and p.locator('#lab-result').is_hidden()
+                    p.fill('#years','1')
+                    p.fill('#cost','-1')
+                    assert p.locator('#invalid').is_visible()
+                    assert p.locator('#results').is_hidden()
+                    p.click('#reset')
+                    p.locator('#slider').press('ArrowLeft')
+                    assert p.input_value('#cost') == '99'
+                    p.click('#assumptions summary')
+                    p.select_option('#month','1')
+                    assert p.inner_text('#short') == 'January'
+                    p.click('#solve')
+                    assert p.locator('#apply').is_hidden()
+                    p.fill('#opening','98765.43')
+                    p.fill('#other','99876.54')
+                    p.fill('#pay','7')
+                    p.click('#ledger summary')
+                    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    assert '98765' not in p.url
+                    assert all(u==url+'favicon.svg' for u in requests[len(before):]),requests
+                    assert p.evaluate('!localStorage.length && !sessionStorage.length')
+                    p.locator('#scenes a[href$="scene=move"]').click()
+                    p.wait_for_url('**/?scene=move')
+                    p.locator('#short',has_text='March').wait_for()
+                    assert p.input_value('#deposit')=='24'
+                    assert p.locator('#month-3').get_attribute('aria-pressed')=='true'
+                    p.goto(url+'?scene=laptop')
+                    p.click('#solve')
+                    p.click('#apply')
+                    assert p.input_value('#cost') == '54.44'
+                    assert p.inner_text('#short') == 'None'
+                    assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    p.goto(url+'?scene=unknown&cost=0')
+                    assert p.locator('#warning').is_visible()
+                    assert p.input_value('#cost') == '100'
+                    p.emulate_media(media='print')
+                    p.evaluate("dispatchEvent(new Event('beforeprint'))")
+                    assert p.locator('#ledger table').is_visible() and p.locator('#slider').is_hidden()
+                    assert not errors, errors
+                    p.close()
+                    print('Browser verified at width',w)
                 browser.close()
-            print("Browser checks passed: project subpath, sample, clear, safe text and mobile layout")
-        finally:
-            server.shutdown()
+            http.shutdown()
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     main()
